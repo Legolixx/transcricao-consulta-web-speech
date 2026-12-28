@@ -1,7 +1,68 @@
-# Transcricao de consulta - Web Speech API
+# Transcrição de consulta médica — Next.js + Web Speech API
 
-Prototipo em pt-BR usando Web Speech API no navegador. Abra no Chrome/Edge, permita o microfone e dite. Comandos: virgula, ponto final, nova linha, apagar ultima frase.
+Protótipo (MVP) de transcrição de consultas em **português (pt-BR)** usando a
+**Web Speech API** do navegador. Não precisa de servidor de IA nem GPU: o
+reconhecimento é feito pelo próprio Chrome/Edge.
 
-Deploy: importe este repositorio na Vercel como site estatico (sem build).
+## Como rodar localmente
 
-Aviso: no Chrome o audio pode ser processado pelo servico do navegador; para uso medico real avalie LGPD.
+```bash
+npm install
+npm run dev
+```
+
+Abra http://localhost:3000 no **Chrome ou Edge**, permita o microfone e clique
+em **Iniciar ditado**.
+
+> A Web Speech API exige contexto seguro: `localhost` funciona; em produção,
+> precisa de HTTPS (a Vercel já entrega HTTPS).
+
+## Estrutura do projeto
+
+```
+app/
+  layout.tsx          Layout raiz (html lang="pt-BR", título)
+  page.tsx            Página principal: junta os componentes e guarda o estado
+  globals.css         Estilos (CSS puro, sem framework)
+components/
+  Recorder.tsx        Botão iniciar/parar, status e texto provisório (interim)
+  TranscriptEditor.tsx  Área editável da transcrição + copiar/baixar .txt/limpar
+  CommandsHelp.tsx    Ajuda dos comandos de voz de pontuação
+  MedicalTerms.tsx    Referência rápida de termos clínicos
+hooks/
+  useSpeechRecognition.ts  Encapsula a Web Speech API (start/stop, interim,
+                           reinício automático, tratamento de erros)
+lib/
+  punctuationCommands.ts   Comandos "vírgula", "ponto final", "nova linha",
+                           "apagar última frase" + capitalização
+  medicalCorrections.ts    Correções clínicas: "120 por 80" -> "120/80 mmHg",
+                           "miligramas" -> "mg", siglas (PA, FC, SpO2...)
+types/
+  speech.d.ts         Tipos mínimos da Web Speech API para o TypeScript
+```
+
+## Funcionalidades
+
+- Iniciar/parar ditado em pt-BR, com texto provisório ao vivo (interim)
+- Reinício automático quando o navegador encerra a escuta sozinho
+- Comandos de voz: **vírgula**, **ponto final**, **ponto e vírgula**,
+  **dois pontos**, **ponto de interrogação**, **nova linha**,
+  **apagar última frase**
+- Correções médicas automáticas (unidades, pressão arterial, siglas)
+- Transcrição editável, com **copiar** e **baixar .txt**
+
+## Deploy na Vercel (grátis)
+
+1. Suba este repositório no GitHub.
+2. Na Vercel, clique em **Add New → Project** e importe o repositório.
+3. A Vercel detecta Next.js automaticamente — não precisa configurar build.
+4. Clique em **Deploy**. Pronto: a URL HTTPS já permite usar o microfone.
+
+## Limitações e LGPD
+
+- Funciona bem em **Chrome/Edge**; Firefox/Safari têm suporte limitado ou nulo.
+- No Chrome, o áudio pode ser enviado ao serviço de reconhecimento do Google.
+  Para uso médico real, avalie **LGPD**: consentimento do paciente, retenção,
+  base legal e contrato com o provedor.
+- Para produção, o caminho comum é trocar a Web Speech API por **Whisper**
+  (API paga por minuto ou servidor próprio), mantendo esta mesma interface.

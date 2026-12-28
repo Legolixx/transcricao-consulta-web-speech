@@ -1,0 +1,1 @@
+{"dependencies":{"next":"^14.2.35","react":"^18","react-dom":"^18"},"devDependencies":{"@types/node":"^20","@types/react":"^18","@types/react-dom":"^18","typescript":"^5"},"engines":{"node":">=18.17"},"name":"transcricao-consulta-next","private":true,"scripts":{"build":"next build","dev":"next dev","lint":"next lint","start":"next start"},"version":"0.1.0"}
