@@ -26,17 +26,28 @@ app/
   globals.css         Estilos (CSS puro, sem framework)
 components/
   Recorder.tsx        Botão iniciar/parar, status e texto provisório (interim)
-  TranscriptEditor.tsx  Área editável da transcrição + copiar/baixar .txt/limpar
-  CommandsHelp.tsx    Ajuda dos comandos de voz de pontuação
-  MedicalTerms.tsx    Referência rápida de termos clínicos
+  TranscriptEditor.tsx  Área editável + copiar/baixar .txt/anonimizar/limpar
+  CommandsHelp.tsx    Comandos de voz + seções da especialidade ativa
+  MedicalTerms.tsx    Termos clínicos da especialidade ativa
+  SpecialtySelect.tsx Select + cartões de especialidade e liga/desliga
+                      da anonimização
+  MetricsBar.tsx      Tempo de ditado, palavras, frases, nomes mascarados
 hooks/
   useSpeechRecognition.ts  Encapsula a Web Speech API (start/stop, interim,
-                           reinício automático, tratamento de erros)
+                           reinício automático, tratamento de erros) e roda
+                           o pipeline: pontuação -> seções -> correções ->
+                           anonimização
 lib/
   punctuationCommands.ts   Comandos "vírgula", "ponto final", "nova linha",
                            "apagar última frase" + capitalização
-  medicalCorrections.ts    Correções clínicas: "120 por 80" -> "120/80 mmHg",
-                           "miligramas" -> "mg", siglas (PA, FC, SpO2...)
+  medicalCorrections.ts    Correções clínicas gerais: "120 por 80" ->
+                           "120/80 mmHg", "miligramas" -> "mg", siglas
+  specialties.ts           Setups por especialidade (Clínico Geral,
+                           Psiquiatria, Pediatria, Cardiologia): seções
+                           ditadas ("seção humor"), termos e correções extras
+  anonymize.ts             Nomes próprios viram "[paciente]" (heurística +
+                           comando "nome do paciente"); CPF/telefone/e-mail
+                           também são mascarados
 types/
   speech.d.ts         Tipos mínimos da Web Speech API para o TypeScript
 ```
@@ -49,7 +60,18 @@ types/
   **dois pontos**, **ponto de interrogação**, **nova linha**,
   **apagar última frase**
 - Correções médicas automáticas (unidades, pressão arterial, siglas)
-- Transcrição editável, com **copiar** e **baixar .txt**
+- **Especialidades** com setups próprios: dizer **"seção humor"**,
+  **"seção sono"**, **"seção risco"** (psiquiatria), **"seção crescimento"**
+  (pediatria) etc. abre o título da seção no texto; termos e correções
+  mudam junto. A psiquiatria é a mais detalhada (humor, ansiedade, sono,
+  apetite/energia, pensamento/percepção, risco, substâncias, medicações,
+  funcionamento e plano) — sempre como registro do relatado/observado,
+  sem fechar diagnóstico
+- **Anonimização**: nome próprio falado vira **[paciente]** automaticamente
+  (dá para desligar no interruptor); dizer **"nome do paciente"** insere o
+  marcador sem falar o nome. A tela conta quantos nomes foram mascarados
+- Transcrição editável, com **copiar**, **baixar .txt** e
+  **anonimizar texto** (roda a regra no texto já escrito)
 
 ## Deploy na Vercel (grátis)
 

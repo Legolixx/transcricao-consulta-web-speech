@@ -2,7 +2,7 @@
 // A Web Speech API não aceita vocabulário customizado de verdade,
 // então corrigimos o texto depois do reconhecimento.
 
-interface Correction {
+export interface Correction {
   pattern: RegExp;
   replacement: string;
 }
@@ -53,10 +53,16 @@ export const MEDICAL_TERMS: { term: string; hint: string }[] = [
   { term: "HAS / DM", hint: "hipertensão arterial sistêmica, diabetes mellitus" },
 ];
 
-/** Aplica todas as correções a um trecho de texto. */
-export function applyMedicalCorrections(text: string): string {
+/**
+ * Aplica as correções gerais + as extras da especialidade escolhida
+ * (lib/specialties.ts) a um trecho de texto.
+ */
+export function applyMedicalCorrections(
+  text: string,
+  extraCorrections: Correction[] = []
+): string {
   let result = text;
-  for (const { pattern, replacement } of MEDICAL_CORRECTIONS) {
+  for (const { pattern, replacement } of [...MEDICAL_CORRECTIONS, ...extraCorrections]) {
     result = result.replace(pattern, replacement);
   }
   // "98 por cento" -> "98%" (depois da regra de PA, para não conflitar)

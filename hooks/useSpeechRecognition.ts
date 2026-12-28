@@ -15,9 +15,21 @@ import {
   removeLastSentence,
 } from "@/lib/punctuationCommands";
 import { applyMedicalCorrections } from "@/lib/medicalCorrections";
+import { anonymizeText } from "@/lib/anonymize";
+import {
+  applySectionCommands,
+  getSpecialty,
+  type SpecialtyId,
+} from "@/lib/specialties";
 
 interface UseSpeechRecognitionOptions {
   lang?: string;
+  /** Especialidade ativa: define seções, termos e correções extras. */
+  specialtyId: SpecialtyId;
+  /** Quando ligado, nomes próprios viram "[paciente]" (lib/anonymize.ts). */
+  anonymizeEnabled: boolean;
+  /** Chamado com quantas substituições de anonimização foram feitas. */
+  onAnonymized?: (replacements: number) => void;
   /** Chamado a cada trecho final já processado, pronto para anexar. */
   onFinalText: (processedText: string) => void;
   /** Chamado quando o usuário fala "apagar última frase". */
@@ -26,8 +38,11 @@ interface UseSpeechRecognitionOptions {
 
 export function useSpeechRecognition({
   lang = "pt-BR",
+  specialtyId,
+  anonymizeEnabled,
   onFinalText,
   onDeleteLastSentence,
+  onAnonymized,
 }: UseSpeechRecognitionOptions) {
   const [isSupported, setIsSupported] = useState<boolean | null>(null);
   const [isListening, setIsListening] = useState(false);
@@ -36,8 +51,12 @@ export function useSpeechRecognition({
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const shouldListenRef = useRef(false); // intenção do usuário (para auto-restart)
-  const callbacksRef = useRef({ onFinalText, onDeleteLastSentence });
-  callbacksRef.current = { onFinalText, onDeleteLastSentence };
+  const callbacksRef = useRef({ onFinalText, onDeleteLastSentence, onAnonymized });
+  callbacksRef.current = { onFinalText, onDeleteLastSentence, onAnonymized };
+  // Especialidade/anonimização em refs: trocar no meio do ditado não
+  // precisa recriar o reconhecimento, o próximo trecho já usa o novo setup.
+  const settingsRef = useRef({ specialtyId, anonymizeEnabled });
+  settingsRef.current = { specialtyId, anonymizeEnabled };
 
   // Detecta suporte só no cliente (window não existe no servidor).
   useEffect(() => {
@@ -60,10 +79,24 @@ export function useSpeechRecognition({
         const result = event.results[i];
         const transcript = result[0].transcript;
         if (result.isFinal) {
-          // Trecho final: aplica comandos de pontuação e correções médicas.
+          // Trecho final, nesta ordem:
+          // 1. comandos de pontuação ("vírgula", "ponto final"...)
+          // 2. seções da especialidade ("seção humor" -> "Humor e afeto:")
+          // 3. correções clínicas gerais + da especialidade
+          // 4. anonimização: nomes próprios viram "[paciente]"
           const { text, deleteLastSentence } = applyPunctuationCommands(transcript);
           if (deleteLastSentence) callbacksRef.current.onDeleteLastSentence();
-          const processed = capitalizeSentences(applyMedicalCorrections(text));
+          const setup = getSpecialty(settingsRef.current.specialtyId);
+          let processed = applySectionCommands(text, setup);
+          processed = applyMedicalCorrections(processed, setup.corrections);
+          if (settingsRef.current.anonymizeEnabled) {
+            const anonymized = anonymizeText(processed);
+            processed = anonymized.text;
+            if (anonymized.replacements > 0) {
+              callbacksRef.current.onAnonymized?.(anonymized.replacements);
+            }
+          }
+          processed = capitalizeSentences(processed);
           if (processed.trim()) callbacksRef.current.onFinalText(processed.trim());
         } else {
           interim += transcript;
