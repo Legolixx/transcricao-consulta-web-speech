@@ -1,5 +1,5 @@
-// Ajuda de comandos de voz: pontuação (sempre) + seções da especialidade
-// ativa + comando de anonimização. Os dados vêm de lib/specialties.ts.
+// Ajuda recolhível: comandos de pontuação, seções e termos da
+// especialidade ativa. Fica fechada para a tela principal ficar limpa.
 
 import type { SpecialtySetup } from "@/lib/specialties";
 
@@ -16,8 +16,10 @@ const BASE_COMMANDS: { say: string; does: string }[] = [
 
 export default function CommandsHelp({ setup }: { setup: SpecialtySetup }) {
   return (
-    <section className="card help-card">
-      <h2>Comandos de voz</h2>
+    <details className="card help-card">
+      <summary>Comandos de voz e termos — {setup.label}</summary>
+
+      <h3>Pontuação e edição</h3>
       <div className="chip-row">
         {BASE_COMMANDS.map((command) => (
           <span key={command.say} className="chip chip-command" title={command.does}>
@@ -26,10 +28,7 @@ export default function CommandsHelp({ setup }: { setup: SpecialtySetup }) {
         ))}
       </div>
 
-      <h3>Seções de {setup.label}</h3>
-      <p className="muted">
-        Diga o comando para abrir a seção no texto, sem parar de ditar.
-      </p>
+      <h3>Seções</h3>
       <ul className="help-list">
         {setup.sections.map((section) => (
           <li key={section.say}>
@@ -41,9 +40,14 @@ export default function CommandsHelp({ setup }: { setup: SpecialtySetup }) {
         ))}
       </ul>
 
-      <p className="example-box">
-        <strong>Exemplo ({setup.label}):</strong> {setup.example}
-      </p>
-    </section>
+      <h3>Termos de referência</h3>
+      <div className="chip-row">
+        {setup.terms.map((item) => (
+          <span key={item.term} className="chip chip-term" title={item.hint}>
+            {item.term} <small>{item.hint}</small>
+          </span>
+        ))}
+      </div>
+    </details>
   );
 }

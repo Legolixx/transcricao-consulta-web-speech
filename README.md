@@ -28,10 +28,10 @@ components/
   Recorder.tsx        Botão iniciar/parar, status e texto provisório (interim)
   TranscriptEditor.tsx  Área editável + copiar/baixar .txt/anonimizar/limpar
   CommandsHelp.tsx    Comandos de voz + seções da especialidade ativa
-  MedicalTerms.tsx    Termos clínicos da especialidade ativa
+  SectionBar.tsx      Seções clicáveis (plano B do comando de voz)
   SpecialtySelect.tsx Select + cartões de especialidade e liga/desliga
                       da anonimização
-  MetricsBar.tsx      Tempo de ditado, palavras, frases, nomes mascarados
+  (ajuda de comandos/termos recolhível em CommandsHelp.tsx)
 hooks/
   useSpeechRecognition.ts  Encapsula a Web Speech API (start/stop, interim,
                            reinício automático, tratamento de erros) e roda
@@ -60,7 +60,7 @@ types/
   **dois pontos**, **ponto de interrogação**, **nova linha**,
   **apagar última frase**
 - Correções médicas automáticas (unidades, pressão arterial, siglas)
-- **Especialidades** com setups próprios: dizer **"seção humor"**,
+- **Especialidades** com setups próprios: dizer **"seção humor"** (vale "sessão"/sem acento),
   **"seção sono"**, **"seção risco"** (psiquiatria), **"seção crescimento"**
   (pediatria) etc. abre o título da seção no texto; termos e correções
   mudam junto. A psiquiatria é a mais detalhada (humor, ansiedade, sono,

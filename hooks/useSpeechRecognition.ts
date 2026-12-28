@@ -1,39 +1,47 @@
 "use client";
 
-// Hook que encapsula a Web Speech API (SpeechRecognition).
-// Responsabilidades:
-// - detectar suporte do navegador (Chrome/Edge funcionam melhor)
-// - iniciar/parar a escuta em pt-BR, com resultados provisórios (interim)
-// - reiniciar automaticamente quando o navegador encerra sozinho
-// - entregar trechos finais já processados (pontuação + correções médicas)
+// Hook da Web Speech API, focado em qualidade do ditado contínuo:
+// - interim processado ao vivo (seções/pontuação já aparecem na prévia)
+// - maxAlternatives=3: escolhe a alternativa com comando de seção/termo
+//   clínico quando o reconhecedor hesita entre "seção" e "sessão"
+// - finais deduplicados por índice da sessão + texto repetido no restart
+// - restart automático com pequena espera, sem apagar a prévia interim
+// - ao parar, a prévia pendente é aproveitada se nenhum final chegou
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SpeechRecognitionLike } from "@/types/speech";
-import {
-  applyPunctuationCommands,
-  capitalizeSentences,
-  removeLastSentence,
-} from "@/lib/punctuationCommands";
-import { applyMedicalCorrections } from "@/lib/medicalCorrections";
-import { anonymizeText } from "@/lib/anonymize";
-import {
-  applySectionCommands,
-  getSpecialty,
-  type SpecialtyId,
-} from "@/lib/specialties";
+import type {
+  SpeechRecognitionLike,
+  SpeechRecognitionResultLike,
+} from "@/types/speech";
+import { removeLastSentence } from "@/lib/punctuationCommands";
+import { getSpecialty, type SpecialtyId } from "@/lib/specialties";
+import { processTranscript } from "@/lib/textPipeline";
 
 interface UseSpeechRecognitionOptions {
   lang?: string;
-  /** Especialidade ativa: define seções, termos e correções extras. */
   specialtyId: SpecialtyId;
-  /** Quando ligado, nomes próprios viram "[paciente]" (lib/anonymize.ts). */
   anonymizeEnabled: boolean;
-  /** Chamado com quantas substituições de anonimização foram feitas. */
   onAnonymized?: (replacements: number) => void;
-  /** Chamado a cada trecho final já processado, pronto para anexar. */
   onFinalText: (processedText: string) => void;
-  /** Chamado quando o usuário fala "apagar última frase". */
   onDeleteLastSentence: () => void;
+}
+
+const SECTION_HINT = /\b(se[cç][aã]o|sess[aã]o|secao|sessao)\b/i;
+
+/** Escolhe a melhor alternativa: comando de seção e confiança pesam. */
+function bestAlternative(result: SpeechRecognitionResultLike): string {
+  let best = result[0]?.transcript ?? "";
+  let bestScore = (result[0]?.confidence ?? 0) + (SECTION_HINT.test(best) ? 2 : 0);
+  for (let i = 1; i < result.length; i++) {
+    const alt = result[i];
+    if (!alt?.transcript) continue;
+    const score = (alt.confidence ?? 0) + (SECTION_HINT.test(alt.transcript) ? 2 : 0);
+    if (score > bestScore) {
+      best = alt.transcript;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 export function useSpeechRecognition({
@@ -50,63 +58,74 @@ export function useSpeechRecognition({
   const [error, setError] = useState<string | null>(null);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const shouldListenRef = useRef(false); // intenção do usuário (para auto-restart)
+  const shouldListenRef = useRef(false);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const processedFinalsRef = useRef<Set<number>>(new Set());
+  const lastFinalRef = useRef<{ text: string; at: number }>({ text: "", at: 0 });
+  const interimRawRef = useRef("");
   const callbacksRef = useRef({ onFinalText, onDeleteLastSentence, onAnonymized });
   callbacksRef.current = { onFinalText, onDeleteLastSentence, onAnonymized };
-  // Especialidade/anonimização em refs: trocar no meio do ditado não
-  // precisa recriar o reconhecimento, o próximo trecho já usa o novo setup.
   const settingsRef = useRef({ specialtyId, anonymizeEnabled });
   settingsRef.current = { specialtyId, anonymizeEnabled };
 
-  // Detecta suporte só no cliente (window não existe no servidor).
   useEffect(() => {
     setIsSupported(Boolean(window.SpeechRecognition || window.webkitSpeechRecognition));
+  }, []);
+
+  const emitFinal = useCallback((raw: string) => {
+    const setup = getSpecialty(settingsRef.current.specialtyId);
+    const processed = processTranscript(raw, setup, settingsRef.current.anonymizeEnabled);
+    if (processed.deleteLastSentence) callbacksRef.current.onDeleteLastSentence();
+    if (processed.anonymizedReplacements > 0) {
+      callbacksRef.current.onAnonymized?.(processed.anonymizedReplacements);
+    }
+    if (processed.text) callbacksRef.current.onFinalText(processed.text);
   }, []);
 
   const createRecognition = useCallback((): SpeechRecognitionLike | null => {
     const Constructor = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Constructor) return null;
-
     const recognition = new Constructor();
     recognition.lang = lang;
-    recognition.continuous = true; // escuta contínua, sem parar a cada frase
-    recognition.interimResults = true; // texto provisório enquanto fala
-    recognition.maxAlternatives = 1;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 3;
+
+    recognition.onstart = () => {
+      processedFinalsRef.current = new Set(); // nova sessão, índices zeram
+      setIsListening(true);
+    };
 
     recognition.onresult = (event) => {
       let interim = "";
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
-        const transcript = result[0].transcript;
+        const transcript = bestAlternative(result);
         if (result.isFinal) {
-          // Trecho final, nesta ordem:
-          // 1. comandos de pontuação ("vírgula", "ponto final"...)
-          // 2. seções da especialidade ("seção humor" -> "Humor e afeto:")
-          // 3. correções clínicas gerais + da especialidade
-          // 4. anonimização: nomes próprios viram "[paciente]"
-          const { text, deleteLastSentence } = applyPunctuationCommands(transcript);
-          if (deleteLastSentence) callbacksRef.current.onDeleteLastSentence();
-          const setup = getSpecialty(settingsRef.current.specialtyId);
-          let processed = applySectionCommands(text, setup);
-          processed = applyMedicalCorrections(processed, setup.corrections);
-          if (settingsRef.current.anonymizeEnabled) {
-            const anonymized = anonymizeText(processed);
-            processed = anonymized.text;
-            if (anonymized.replacements > 0) {
-              callbacksRef.current.onAnonymized?.(anonymized.replacements);
-            }
-          }
-          processed = capitalizeSentences(processed);
-          if (processed.trim()) callbacksRef.current.onFinalText(processed.trim());
+          if (processedFinalsRef.current.has(i)) continue; // já entregue
+          processedFinalsRef.current.add(i);
+          const normalized = transcript.trim().toLowerCase();
+          const now = Date.now();
+          // Restart do Chrome às vezes reentrega o último final.
+          if (normalized && normalized === lastFinalRef.current.text && now - lastFinalRef.current.at < 3000) continue;
+          lastFinalRef.current = { text: normalized, at: now };
+          interimRawRef.current = "";
+          emitFinal(transcript);
         } else {
           interim += transcript;
         }
       }
-      setInterimText(interim);
+      interimRawRef.current = interim;
+      // Prévia já processada: seção/pontuação aparecem enquanto fala.
+      if (interim.trim()) {
+        const setup = getSpecialty(settingsRef.current.specialtyId);
+        setInterimText(processTranscript(interim, setup, false).text);
+      } else {
+        setInterimText("");
+      }
     };
 
     recognition.onerror = (event) => {
-      // "no-speech" e "aborted" são comuns e não precisam assustar o usuário.
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
         setError("Permissão de microfone negada. Libere o microfone no navegador.");
         shouldListenRef.current = false;
@@ -117,22 +136,31 @@ export function useSpeechRecognition({
     };
 
     recognition.onend = () => {
-      setInterimText("");
-      // O Chrome encerra a escuta sozinho de tempos em tempos.
-      // Se o usuário não pediu para parar, reiniciamos.
       if (shouldListenRef.current) {
-        try {
-          recognition.start();
-        } catch {
-          setIsListening(false);
-        }
+        // Restart sem apagar a prévia: o próximo interim a substitui.
+        restartTimerRef.current = setTimeout(() => {
+          if (!shouldListenRef.current) return;
+          try {
+            recognition.start();
+          } catch {
+            setIsListening(false);
+          }
+        }, 250);
       } else {
+        // Parou de vez: aproveita a prévia pendente, se houver e se ela
+        // não for o último final já entregue.
+        const pending = interimRawRef.current.trim();
+        if (pending && pending.toLowerCase() !== lastFinalRef.current.text) {
+          emitFinal(pending);
+        }
+        interimRawRef.current = "";
+        setInterimText("");
         setIsListening(false);
       }
     };
 
     return recognition;
-  }, [lang]);
+  }, [lang, emitFinal]);
 
   const start = useCallback(() => {
     setError(null);
@@ -144,24 +172,21 @@ export function useSpeechRecognition({
     shouldListenRef.current = true;
     try {
       recognitionRef.current.start();
-      setIsListening(true);
     } catch {
-      // start() lança erro se já estiver escutando; ignoramos.
-      setIsListening(true);
+      setIsListening(true); // já estava escutando
     }
   }, [createRecognition]);
 
   const stop = useCallback(() => {
     shouldListenRef.current = false;
-    recognitionRef.current?.stop();
-    setIsListening(false);
-    setInterimText("");
+    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    recognitionRef.current?.stop(); // onend aproveita a prévia pendente
   }, []);
 
-  // Limpeza ao desmontar o componente.
   useEffect(() => {
     return () => {
       shouldListenRef.current = false;
+      if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
       recognitionRef.current?.abort();
     };
   }, []);
@@ -169,5 +194,4 @@ export function useSpeechRecognition({
   return { isSupported, isListening, interimText, error, start, stop };
 }
 
-// Reexporta para a página usar sem importar de dois lugares.
 export { removeLastSentence };

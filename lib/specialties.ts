@@ -21,6 +21,8 @@ export interface SpecialtySection {
   title: string;
   /** Lembrete do que registrar nesta seção (não é diagnóstico). */
   prompt: string;
+  /** Outras formas de chamar a seção: "seção <alias>". */
+  aliases?: string[];
 }
 
 export interface SpecialtySetup {
@@ -44,10 +46,10 @@ export const SPECIALTIES: SpecialtySetup[] = [
     accent: "#0e7c6b",
     accentSoft: "#e2f2ee",
     sections: [
-      { say: "seção queixa", title: "Queixa principal", prompt: "motivo da consulta, nas palavras do paciente" },
+      { say: "seção queixa", title: "Queixa principal", prompt: "motivo da consulta, nas palavras do paciente", aliases: ["queixa principal", "motivo da consulta"] },
       { say: "seção história", title: "História da doença atual", prompt: "início, duração, fatores de melhora/piora" },
       { say: "seção antecedentes", title: "Antecedentes", prompt: "doenças prévias, cirurgias, alergias" },
-      { say: "seção medicações", title: "Medicações em uso", prompt: "nome, dose, frequência e adesão" },
+      { say: "seção medicações", title: "Medicações em uso", prompt: "nome, dose, frequência e adesão", aliases: ["medicação", "medicações e adesão", "adesão"] },
       { say: "seção exame físico", title: "Exame físico", prompt: "sinais vitais e achados por sistema" },
       { say: "seção conduta", title: "Conduta", prompt: "exames pedidos, prescrição e retorno" },
     ],
@@ -78,17 +80,17 @@ export const SPECIALTIES: SpecialtySetup[] = [
     accent: "#6d4fa1",
     accentSoft: "#efe9f8",
     sections: [
-      { say: "seção queixa", title: "Queixa principal", prompt: "motivo da consulta, nas palavras do paciente" },
-      { say: "seção humor", title: "Humor e afeto", prompt: "humor relatado e observado, energia, prazer (anedonia)" },
+      { say: "seção queixa", title: "Queixa principal", prompt: "motivo da consulta, nas palavras do paciente", aliases: ["queixa principal", "motivo da consulta"] },
+      { say: "seção humor", title: "Humor e afeto", prompt: "humor relatado e observado, energia, prazer (anedonia)", aliases: ["humor e afeto", "afeto"] },
       { say: "seção ansiedade", title: "Ansiedade", prompt: "preocupação, tensão, crises, evitação" },
-      { say: "seção sono", title: "Sono", prompt: "início, manutenção, despertar precoce, sonhos" },
-      { say: "seção apetite", title: "Apetite e energia", prompt: "apetite, peso, disposição, concentração" },
-      { say: "seção pensamento", title: "Pensamento e percepção", prompt: "curso/conteúdo do pensamento, percepções relatadas" },
-      { say: "seção risco", title: "Risco", prompt: "ideação, plano, intenção, autolesão e fatores de proteção" },
-      { say: "seção substâncias", title: "Uso de substâncias", prompt: "álcool, tabaco e outras substâncias: padrão e frequência" },
-      { say: "seção medicações", title: "Medicações e adesão", prompt: "nome, dose, horário, adesão e efeitos colaterais" },
-      { say: "seção funcionamento", title: "Funcionamento", prompt: "trabalho, estudos, relações e autocuidado" },
-      { say: "seção plano", title: "Plano", prompt: "combinados, retorno e orientações — sem fechar diagnóstico" },
+      { say: "seção sono", title: "Sono", prompt: "início, manutenção, despertar precoce, sonhos", aliases: ["sono e repouso"] },
+      { say: "seção apetite", title: "Apetite e energia", prompt: "apetite, peso, disposição, concentração", aliases: ["apetite e energia", "energia"] },
+      { say: "seção pensamento", title: "Pensamento e percepção", prompt: "curso/conteúdo do pensamento, percepções relatadas", aliases: ["pensamento e percepção", "percepção"] },
+      { say: "seção risco", title: "Risco", prompt: "ideação, plano, intenção, autolesão e fatores de proteção", aliases: ["risco suicida", "avaliação de risco", "ideação"] },
+      { say: "seção substâncias", title: "Uso de substâncias", prompt: "álcool, tabaco e outras substâncias: padrão e frequência", aliases: ["substâncias", "uso de substâncias", "álcool e drogas"] },
+      { say: "seção medicações", title: "Medicações e adesão", prompt: "nome, dose, horário, adesão e efeitos colaterais", aliases: ["medicação", "medicações e adesão", "adesão"] },
+      { say: "seção funcionamento", title: "Funcionamento", prompt: "trabalho, estudos, relações e autocuidado", aliases: ["funcionamento global"] },
+      { say: "seção plano", title: "Plano", prompt: "combinados, retorno e orientações — sem fechar diagnóstico", aliases: ["plano terapêutico", "conduta"] },
     ],
     terms: [
       { term: "humor deprimido / eutímico / expansivo", hint: "diga o termo como está" },
@@ -135,12 +137,12 @@ export const SPECIALTIES: SpecialtySetup[] = [
     accent: "#c2610a",
     accentSoft: "#fbeede",
     sections: [
-      { say: "seção queixa", title: "Queixa principal", prompt: "motivo trazido pelo responsável" },
+      { say: "seção queixa", title: "Queixa principal", prompt: "motivo trazido pelo responsável", aliases: ["queixa principal", "motivo da consulta"] },
       { say: "seção crescimento", title: "Crescimento", prompt: "peso, altura, perímetro cefálico e percentis" },
       { say: "seção desenvolvimento", title: "Desenvolvimento", prompt: "marcos motores, linguagem e socialização" },
       { say: "seção vacinação", title: "Vacinação", prompt: "carteira em dia ou vacinas em atraso" },
       { say: "seção alimentação", title: "Alimentação", prompt: "aleitamento, introdução alimentar e apetite" },
-      { say: "seção sono", title: "Sono", prompt: "rotina, despertares e onde dorme" },
+      { say: "seção sono", title: "Sono", prompt: "rotina, despertares e onde dorme", aliases: ["sono e repouso"] },
       { say: "seção exame físico", title: "Exame físico", prompt: "estado geral e achados por sistema" },
       { say: "seção conduta", title: "Conduta", prompt: "orientações, prescrição por peso e retorno" },
     ],
@@ -171,11 +173,11 @@ export const SPECIALTIES: SpecialtySetup[] = [
     accent: "#b9332e",
     accentSoft: "#fbe9e8",
     sections: [
-      { say: "seção queixa", title: "Queixa principal", prompt: "motivo da consulta, nas palavras do paciente" },
+      { say: "seção queixa", title: "Queixa principal", prompt: "motivo da consulta, nas palavras do paciente", aliases: ["queixa principal", "motivo da consulta"] },
       { say: "seção dor torácica", title: "Dor torácica", prompt: "localização, irradiação, duração e desencadeantes" },
       { say: "seção dispneia", title: "Dispneia e classe funcional", prompt: "esforço que provoca falta de ar (NYHA)" },
       { say: "seção fatores de risco", title: "Fatores de risco", prompt: "HAS, DM, tabagismo, dislipidemia, história familiar" },
-      { say: "seção medicações", title: "Medicações em uso", prompt: "nome, dose, frequência e adesão" },
+      { say: "seção medicações", title: "Medicações em uso", prompt: "nome, dose, frequência e adesão", aliases: ["medicação", "medicações e adesão", "adesão"] },
       { say: "seção exame físico", title: "Exame físico", prompt: "PA, FC, ausculta, edema e perfusão" },
       { say: "seção exames", title: "Exames", prompt: "ECG, ecocardiograma, laboratório e imagem" },
       { say: "seção conduta", title: "Conduta", prompt: "ajustes, exames pedidos e retorno" },
@@ -210,16 +212,33 @@ export function getSpecialty(id: SpecialtyId): SpecialtySetup {
 }
 
 /**
- * Transforma comandos "seção X" da especialidade em títulos no texto.
- * Ex.: "seção humor paciente relata..." -> "\n\nHumor e afeto: paciente relata..."
+ * Transforma comandos "seção X" em títulos, tolerando como o reconhecedor
+ * realmente transcreve: "sessão queixa", "secao queixa", "nova seção humor",
+ * "abrir seção risco", com ou sem acento/pontuação.
+ * Ex.: "sessão queixa paciente relata..." -> "\n\nQueixa principal:\nPaciente relata..."
  */
+const ACCENT_CLASSES: Record<string, string> = {
+  a: "[aáàâã]", e: "[eéèê]", i: "[iíìî]", o: "[oóòôõ]", u: "[uúùû]", c: "[cç]",
+};
+function accentTolerant(word: string): string {
+  return word.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .split("").map((ch) => ACCENT_CLASSES[ch] ?? ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("");
+}
 export function applySectionCommands(text: string, setup: SpecialtySetup): string {
-  let result = text;
-  // Mais longos primeiro: "seção exame físico" antes de "seção exame".
-  const sections = [...setup.sections].sort((a, b) => b.say.length - a.say.length);
-  for (const section of sections) {
-    const pattern = new RegExp(`\\b${section.say}\\b[.,]?\\s*`, "gi");
-    result = result.replace(pattern, `\n\n${section.title}: `);
+  // Gatilhos aceitos antes do nome da seção.
+  const trigger = "(?:nova\\s+|abrir\\s+|abre\\s+)?(?:se[cç][aã]o|sess[aã]o|secao|sessao)";
+  const names: { name: string; title: string }[] = [];
+  for (const section of setup.sections) {
+    const base = section.say.replace(/^seção\s+/i, "");
+    names.push({ name: base, title: section.title });
+    for (const alias of section.aliases ?? []) names.push({ name: alias, title: section.title });
   }
-  return result.replace(/^\n+/, "").trim();
+  names.sort((a, b) => b.name.length - a.name.length);
+  let result = text;
+  for (const { name, title } of names) {
+    const namePattern = name.split(/\s+/).map(accentTolerant).join("\\s+");
+    const pattern = new RegExp(`(^|[\\s.!?])${trigger}\\s*[:,-]?\\s*${namePattern}\\b[.,:]?\\s*`, "gi");
+    result = result.replace(pattern, (_m, prefix: string) => `${prefix === "." || prefix === "!" || prefix === "?" ? prefix : ""}\n\n${title}:\n`);
+  }
+  return result.replace(/^\n+/, "").replace(/\n{3,}/g, "\n\n").trim();
 }

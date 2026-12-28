@@ -313,3 +313,22 @@ code {
   .help-list li { flex-direction: column; gap: 2px; }
   .help-list span { text-align: left; }
 }
+
+/* ---------- Layout enxuto (foco psiquiatria) ---------- */
+.hero-compact { display: block; padding: 22px 26px; }
+.hero-compact h1 { margin: 10px 0 6px; }
+.toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px;
+  padding: 14px 18px;
+}
+.toolbar-field { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.section-bar { padding: 16px 18px; }
+.section-bar-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 12px; }
+.section-bar-header p { margin: 0; }
+.chip-section {
+  background: var(--accent-soft); color: var(--accent);
+  border: 1px solid transparent; cursor: pointer; font: inherit;
+}
+.chip-section:hover { border-color: var(--accent); }
+.help-card summary { cursor: pointer; font-weight: 700; font-size: 1.02rem; }
+.interim { white-space: pre-wrap; }
