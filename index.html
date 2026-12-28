@@ -1,0 +1,1422 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Protótipo Web Speech API</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #e9f0ee;
+        --bg-2: #dce8e4;
+        --card: #ffffff;
+        --card-2: #f2f7f5;
+        --ink: #0c2422;
+        --muted: #52706b;
+        --line: #c9dcd6;
+        --teal: #0e7c6b;
+        --teal-dark: #095c4f;
+        --teal-soft: #d7efe9;
+        --red: #d64541;
+        --red-soft: #fbe3e1;
+        --amber: #b7791f;
+        --amber-soft: #f7ead0;
+        --green-soft: #d9f0df;
+        --shadow: 0 18px 44px rgba(12, 36, 34, 0.10);
+        --radius: 20px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a1514;
+          --bg-2: #0e1d1b;
+          --card: #12211f;
+          --card-2: #162825;
+          --ink: #e9f4f1;
+          --muted: #9db8b2;
+          --line: #27423d;
+          --teal: #2fbfa5;
+          --teal-dark: #2fbfa5;
+          --teal-soft: #173832;
+          --red: #ff7a72;
+          --red-soft: #3d2321;
+          --amber: #e8b45a;
+          --amber-soft: #38301d;
+          --green-soft: #1d3826;
+          --shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        font-family: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background:
+          radial-gradient(900px 480px at 85% -10%, var(--bg-2), transparent 65%),
+          var(--bg);
+        color: var(--ink);
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, select, input { font: inherit; color: inherit; }
+      button { cursor: pointer; min-height: 40px; }
+      button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible {
+        outline: 3px solid var(--teal);
+        outline-offset: 2px;
+      }
+      .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 18px 56px; }
+
+      /* ---------- intro ---------- */
+      .intro { max-width: 760px; margin-bottom: 22px; }
+      .intro h1 {
+        margin: 0 0 8px;
+        font-size: clamp(1.9rem, 5.2vw, 3rem);
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+        font-weight: 800;
+      }
+      .intro h1 .hl { color: var(--teal-dark); }
+      .intro p { margin: 0; color: var(--muted); font-size: 1.02rem; line-height: 1.55; }
+      .support-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 7px;
+        padding: 6px 12px; border-radius: 999px;
+        border: 1px solid var(--line); background: var(--card);
+        font-size: 0.83rem; font-weight: 600;
+      }
+      .pill .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); flex: none; }
+      .pill.ok .dot { background: var(--teal); }
+      .pill.bad .dot { background: var(--red); }
+
+      /* ---------- layout ---------- */
+      .grid {
+        display: grid; gap: 18px;
+        grid-template-columns: minmax(340px, 5fr) 7fr;
+        grid-template-areas: "stage transcript" "test transcript" "vocab vocab" "extras extras";
+        align-items: start;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 22px;
+      }
+      .card h2 { margin: 0 0 4px; font-size: 1.12rem; letter-spacing: -0.01em; }
+      .card .sub { margin: 0 0 16px; color: var(--muted); font-size: 0.92rem; line-height: 1.5; }
+      #stageCard { grid-area: stage; }
+      #transcriptCard { grid-area: transcript; position: sticky; top: 16px; }
+      #testCard { grid-area: test; }
+      #vocabCard { grid-area: vocab; }
+      #extrasCard { grid-area: extras; }
+
+      /* ---------- stage / mic ---------- */
+      .stage-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .status {
+        display: inline-flex; align-items: center; gap: 8px;
+        font-weight: 700; font-size: 0.92rem;
+        padding: 7px 13px; border-radius: 999px;
+        background: var(--card-2); border: 1px solid var(--line);
+      }
+      .status .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+      .status.listening { background: var(--red-soft); border-color: transparent; }
+      .status.listening .dot { background: var(--red); animation: blink 1.1s ease-in-out infinite; }
+      @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+      .timer { font-family: "IBM Plex Mono", monospace; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+      .mic-zone { display: flex; flex-direction: column; align-items: center; padding: 20px 0 6px; }
+      .mic-btn {
+        position: relative;
+        width: 118px; height: 118px; border-radius: 50%;
+        border: none; color: #fff;
+        background: linear-gradient(150deg, #12a18a, #0a6557);
+        box-shadow: 0 16px 34px rgba(14, 124, 107, 0.38), inset 0 1px 0 rgba(255,255,255,0.35);
+        display: grid; place-items: center;
+        transition: transform 0.15s ease, background 0.2s ease;
+      }
+      .mic-btn:hover { transform: translateY(-2px); }
+      .mic-btn:active { transform: scale(0.97); }
+      .mic-btn svg { width: 46px; height: 46px; }
+      .mic-btn.listening { background: linear-gradient(150deg, #e2574f, #b9332e); box-shadow: 0 16px 34px rgba(214, 69, 65, 0.40); }
+      .mic-btn.listening::before, .mic-btn.listening::after {
+        content: ""; position: absolute; inset: 0; border-radius: 50%;
+        border: 2px solid var(--red); opacity: 0;
+        animation: ring 1.8s ease-out infinite;
+      }
+      .mic-btn.listening::after { animation-delay: 0.9s; }
+      @keyframes ring {
+        0% { transform: scale(1); opacity: 0.55; }
+        100% { transform: scale(1.45); opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .mic-btn.listening::before, .mic-btn.listening::after, .status.listening .dot { animation: none; }
+      }
+      .mic-label { margin-top: 14px; font-weight: 700; font-size: 1rem; text-align: center; }
+      .mic-hint { margin-top: 3px; color: var(--muted); font-size: 0.88rem; text-align: center; line-height: 1.45; max-width: 340px; }
+
+      #wave { width: 100%; height: 52px; display: block; margin-top: 14px; }
+
+      .interim-box {
+        margin-top: 6px; min-height: 54px;
+        border: 1px dashed var(--line); border-radius: 14px;
+        padding: 10px 14px; background: var(--card-2);
+      }
+      .interim-box .tag {
+        font-family: "IBM Plex Mono", monospace; font-size: 0.68rem; font-weight: 600;
+        letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+      }
+      #interimText { margin-top: 2px; font-size: 1.02rem; line-height: 1.45; color: var(--muted); font-style: italic; overflow-wrap: anywhere; }
+      #interimText.empty { font-style: normal; opacity: 0.75; }
+
+      .alert {
+        display: none; margin-top: 14px; padding: 12px 14px; border-radius: 14px;
+        background: var(--amber-soft); font-size: 0.92rem; line-height: 1.5;
+      }
+      .alert.show { display: block; }
+      .alert strong { display: block; margin-bottom: 2px; }
+
+      .stage-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+      .btn {
+        display: inline-flex; align-items: center; gap: 7px;
+        padding: 9px 15px; border-radius: 12px;
+        border: 1px solid var(--line); background: var(--card-2);
+        font-weight: 600; font-size: 0.92rem;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+      .btn:hover { border-color: var(--teal); }
+      .btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+      .btn.danger-confirm { background: var(--red); border-color: var(--red); color: #fff; }
+      .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+      .btn svg { width: 16px; height: 16px; flex: none; }
+
+      /* ---------- settings ---------- */
+      .settings { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 16px; }
+      .settings h3, .mini-title {
+        margin: 0 0 10px; font-size: 0.8rem; font-weight: 700;
+        letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted);
+      }
+      .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+      .field label { font-weight: 600; font-size: 0.94rem; }
+      select, input[type="text"] {
+        min-height: 42px; padding: 8px 12px; border-radius: 12px;
+        border: 1px solid var(--line); background: var(--card-2);
+        font-size: 0.94rem; max-width: 100%;
+      }
+      .toggle-list { display: grid; gap: 8px; }
+      .toggle {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        width: 100%; text-align: left;
+        padding: 10px 14px; border-radius: 14px;
+        border: 1px solid var(--line); background: var(--card-2);
+      }
+      .toggle .t-text strong { display: block; font-size: 0.93rem; }
+      .toggle .t-text span { display: block; color: var(--muted); font-size: 0.82rem; line-height: 1.4; margin-top: 1px; }
+      .switch {
+        flex: none; width: 48px; height: 28px; border-radius: 999px;
+        background: var(--line); position: relative; transition: background 0.18s ease;
+      }
+      .switch::after {
+        content: ""; position: absolute; top: 3px; left: 3px;
+        width: 22px; height: 22px; border-radius: 50%; background: #fff;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.25); transition: transform 0.18s ease;
+      }
+      .toggle[aria-pressed="true"] .switch { background: var(--teal); }
+      .toggle[aria-pressed="true"] .switch::after { transform: translateX(20px); }
+
+      /* ---------- transcript ---------- */
+      .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+      #transcript {
+        width: 100%; min-height: 330px; resize: vertical;
+        border: 1px solid var(--line); border-radius: 16px;
+        background: var(--card-2); color: var(--ink);
+        padding: 18px; line-height: 1.75;
+        font-family: "Source Serif 4", Georgia, serif; font-size: 1.16rem;
+      }
+      #transcript::placeholder { color: var(--muted); font-style: italic; }
+      .stats {
+        display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 14px;
+      }
+      .stat {
+        border: 1px solid var(--line); border-radius: 14px; background: var(--card-2);
+        padding: 10px 8px; text-align: center;
+      }
+      .stat b { display: block; font-family: "IBM Plex Mono", monospace; font-size: 1.12rem; font-variant-numeric: tabular-nums; }
+      .stat span { display: block; margin-top: 2px; color: var(--muted); font-size: 0.74rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+
+      .alt-box, .terms-box { margin-top: 16px; }
+      .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        display: inline-flex; align-items: center; gap: 7px;
+        padding: 8px 13px; border-radius: 999px; min-height: 38px;
+        border: 1px solid var(--line); background: var(--card-2);
+        font-size: 0.9rem; font-weight: 600;
+      }
+      button.chip:hover { border-color: var(--teal); }
+      .chip .conf { font-family: "IBM Plex Mono", monospace; font-size: 0.76rem; color: var(--muted); font-weight: 500; }
+      .chip.term { background: var(--teal-soft); border-color: transparent; }
+      .chip .count {
+        font-family: "IBM Plex Mono", monospace; font-size: 0.74rem;
+        background: var(--card); border-radius: 999px; padding: 1px 7px;
+      }
+      .empty-note { color: var(--muted); font-size: 0.9rem; margin: 0; line-height: 1.5; }
+
+      /* ---------- test phrases ---------- */
+      .phrase-list { display: grid; gap: 10px; }
+      .phrase {
+        text-align: left; width: 100%;
+        padding: 14px 16px; border-radius: 16px;
+        border: 1px solid var(--line); background: var(--card-2);
+        line-height: 1.55; font-size: 0.98rem;
+      }
+      .phrase:hover { border-color: var(--teal); }
+      .phrase.active { border-color: var(--teal); background: var(--teal-soft); box-shadow: inset 0 0 0 1px var(--teal); }
+      .phrase .p-tag {
+        display: block; margin-bottom: 4px;
+        font-family: "IBM Plex Mono", monospace; font-size: 0.68rem; font-weight: 600;
+        letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+      }
+      .score-box { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; display: none; }
+      .score-box.show { display: block; }
+      .score-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+      .score-num { font-family: "IBM Plex Mono", monospace; font-size: 2rem; font-weight: 600; color: var(--teal-dark); }
+      .score-label { color: var(--muted); font-size: 0.9rem; }
+      .diff { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      .diff span { padding: 4px 10px; border-radius: 8px; font-size: 0.92rem; font-weight: 600; }
+      .diff .hit { background: var(--green-soft); }
+      .diff .miss { background: var(--red-soft); text-decoration: line-through; text-decoration-thickness: 1px; }
+      .heard { margin-top: 10px; color: var(--muted); font-size: 0.9rem; line-height: 1.55; overflow-wrap: anywhere; }
+      .heard b { color: var(--ink); }
+
+      /* ---------- vocab ---------- */
+      .vocab-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+      .word-bank { display: flex; flex-wrap: wrap; gap: 8px; }
+      .corr-table { display: grid; gap: 0; font-size: 0.92rem; }
+      .corr-row {
+        display: flex; justify-content: space-between; gap: 14px;
+        padding: 7px 2px; border-bottom: 1px solid var(--line);
+      }
+      .corr-row:last-child { border-bottom: none; }
+      .corr-row .from { color: var(--muted); }
+      .corr-row .to { font-weight: 700; text-align: right; }
+      .commands { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+      .commands .chip { font-family: "IBM Plex Mono", monospace; font-size: 0.84rem; font-weight: 500; }
+      .custom-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .custom-form input { flex: 1 1 150px; }
+      .custom-list { display: grid; gap: 8px; margin-top: 12px; }
+      .custom-item {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 8px 14px;
+        background: var(--card-2); font-size: 0.92rem;
+      }
+      .custom-item button {
+        border: none; background: transparent; color: var(--red);
+        font-weight: 700; padding: 6px 10px; border-radius: 8px; min-height: 38px;
+      }
+
+      /* ---------- extras ---------- */
+      .extras-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+      input[type="range"] { width: 160px; accent-color: var(--teal); min-height: 40px; }
+      .log {
+        font-family: "IBM Plex Mono", monospace; font-size: 0.79rem; line-height: 1.65;
+        background: var(--card-2); border: 1px solid var(--line); border-radius: 14px;
+        padding: 12px 14px; max-height: 190px; overflow-y: auto; overflow-wrap: anywhere;
+      }
+      .log .t { color: var(--muted); }
+      .privacy {
+        margin-top: 18px; padding: 13px 15px; border-radius: 14px;
+        background: var(--amber-soft); font-size: 0.91rem; line-height: 1.55;
+      }
+      details summary { cursor: pointer; font-weight: 700; padding: 8px 0; min-height: 40px; }
+
+      @media (max-width: 900px) {
+        .grid { grid-template-columns: 1fr; grid-template-areas: "stage" "transcript" "test" "vocab" "extras"; }
+        #transcriptCard { position: static; }
+        .vocab-grid, .extras-grid { grid-template-columns: 1fr; }
+        .stats { grid-template-columns: repeat(3, 1fr); }
+        #transcript { min-height: 250px; }
+        .card { padding: 18px; }
+      }
+      @media (max-width: 430px) {
+        .stats { grid-template-columns: repeat(2, 1fr); }
+        .field { flex-direction: column; align-items: stretch; }
+        .field select { width: 100%; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="intro">
+        <h1>Fale. Eu transcrevo <span class="hl">em português</span>.</h1>
+        <p>
+          Protótipo com a Web Speech API do navegador (<code>SpeechRecognition</code>), ajustado para
+          pt-BR e para o vocabulário de uma consulta médica: comandos de pontuação por voz, correções
+          de termos clínicos, alternativas de reconhecimento e medição de acerto.
+        </p>
+        <div class="support-row" id="supportRow" aria-live="polite"></div>
+      </header>
+
+      <main class="grid">
+        <!-- ============ STAGE ============ -->
+        <section class="card" id="stageCard" aria-label="Controle de gravação">
+          <div class="stage-top">
+            <span class="status" id="statusPill"><span class="dot"></span><span id="statusText">Parado</span></span>
+            <span class="timer" id="timer">00:00</span>
+          </div>
+
+          <div class="mic-zone">
+            <button class="mic-btn" id="micBtn" aria-pressed="false" aria-label="Começar a ouvir">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="2.5" width="6" height="11" rx="3" fill="currentColor" stroke="none"></rect>
+                <path d="M5.5 11a6.5 6.5 0 0 0 13 0"></path>
+                <path d="M12 17.5V21"></path>
+                <path d="M8.5 21h7"></path>
+              </svg>
+            </button>
+            <div class="mic-label" id="micLabel">Toque para começar a ditar</div>
+            <div class="mic-hint">Fale frases inteiras, com calma. Diga “vírgula”, “ponto final” e “nova linha” para pontuar sem tocar no teclado.</div>
+          </div>
+
+          <canvas id="wave" width="640" height="104" aria-hidden="true"></canvas>
+
+          <div class="interim-box" aria-live="polite">
+            <div class="tag">Ouvindo agora (provisório)</div>
+            <div id="interimText" class="empty">Nada por enquanto — o texto provisório aparece aqui enquanto você fala.</div>
+          </div>
+
+          <div class="alert" id="alertBox" role="alert"></div>
+
+          <div class="stage-actions">
+            <button class="btn" id="simulateBtn" type="button">Testar sem microfone</button>
+            <button class="btn" id="undoBtn" type="button">Apagar última frase</button>
+          </div>
+
+          <div class="settings">
+            <h3>Ajustes de reconhecimento</h3>
+            <div class="field">
+              <label for="langSelect">Idioma</label>
+              <select id="langSelect">
+                <option value="pt-BR" selected>Português (Brasil) — pt-BR</option>
+                <option value="pt-PT">Português (Portugal) — pt-PT</option>
+              </select>
+            </div>
+            <div class="toggle-list">
+              <button class="toggle" type="button" data-setting="interim" aria-pressed="true">
+                <span class="t-text"><strong>Resultados provisórios</strong><span>Mostra o texto enquanto você ainda está falando</span></span>
+                <span class="switch" aria-hidden="true"></span>
+              </button>
+              <button class="toggle" type="button" data-setting="autoRestart" aria-pressed="true">
+                <span class="t-text"><strong>Continuar ouvindo</strong><span>Reinicia sozinho quando o navegador encerra a sessão (comum no Chrome)</span></span>
+                <span class="switch" aria-hidden="true"></span>
+              </button>
+              <button class="toggle" type="button" data-setting="voiceCommands" aria-pressed="true">
+                <span class="t-text"><strong>Comandos de voz</strong><span>“Ponto final”, “vírgula”, “nova linha”, “apagar última frase”…</span></span>
+                <span class="switch" aria-hidden="true"></span>
+              </button>
+              <button class="toggle" type="button" data-setting="medicalFixes" aria-pressed="true">
+                <span class="t-text"><strong>Correções médicas</strong><span>Ajusta termos e unidades: miligramas → mg, 120 por 80 → 120/80 mmHg</span></span>
+                <span class="switch" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ TRANSCRIPT ============ -->
+        <section class="card" id="transcriptCard" aria-label="Transcrição">
+          <h2>Transcrição</h2>
+          <p class="sub">O texto final entra aqui e pode ser editado a qualquer momento, mesmo durante a gravação.</p>
+
+          <div class="toolbar">
+            <button class="btn primary" id="copyBtn" type="button">Copiar texto</button>
+            <button class="btn" id="downloadBtn" type="button">Baixar .txt</button>
+            <button class="btn" id="speakBtn" type="button">Ouvir transcrição</button>
+            <button class="btn" id="clearBtn" type="button">Limpar</button>
+          </div>
+
+          <textarea id="transcript" placeholder="Sua transcrição aparece aqui. Toque no microfone e comece a falar em português…" aria-label="Texto transcrito, editável"></textarea>
+
+          <div class="stats" aria-label="Estatísticas da transcrição">
+            <div class="stat"><b id="statWords">0</b><span>Palavras</span></div>
+            <div class="stat"><b id="statPhrases">0</b><span>Frases ditadas</span></div>
+            <div class="stat"><b id="statWpm">—</b><span>Palavras/min</span></div>
+            <div class="stat"><b id="statConf">—</b><span>Confiança média</span></div>
+            <div class="stat"><b id="statRestarts">0</b><span>Reinícios</span></div>
+          </div>
+
+          <div class="alt-box">
+            <div class="mini-title">Alternativas da última frase</div>
+            <div class="chip-row" id="altRow">
+              <p class="empty-note">Quando você ditar, o navegador devolve até 3 leituras possíveis da frase. Toque em uma para trocar o trecho inserido.</p>
+            </div>
+          </div>
+
+          <div class="terms-box">
+            <div class="mini-title">Termos médicos detectados</div>
+            <div class="chip-row" id="termsRow">
+              <p class="empty-note">Nenhum termo clínico no texto ainda.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ TEST PHRASES ============ -->
+        <section class="card" id="testCard" aria-label="Frases para testar">
+          <h2>Frases para testar</h2>
+          <p class="sub">Escolha uma frase, toque no microfone e leia em voz alta. O protótipo compara palavra por palavra com o que o navegador entendeu.</p>
+          <div class="phrase-list" id="phraseList"></div>
+          <div class="score-box" id="scoreBox" aria-live="polite">
+            <div class="score-head">
+              <span class="score-num" id="scoreNum">—</span>
+              <span class="score-label" id="scoreLabel">de acerto nas palavras da frase</span>
+            </div>
+            <div class="diff" id="diffRow"></div>
+            <p class="heard" id="heardText"></p>
+          </div>
+        </section>
+
+        <!-- ============ VOCAB ============ -->
+        <section class="card" id="vocabCard" aria-label="Vocabulário e comandos">
+          <h2>Vocabulário e comandos</h2>
+          <p class="sub">A Web Speech API não aceita um dicionário de reforço no Chrome (a gramática da especificação não é implementada), então o reforço é feito depois do reconhecimento: correções automáticas e substituições suas.</p>
+
+          <div class="vocab-grid">
+            <div>
+              <div class="mini-title">Palavras difíceis — toque para ouvir a pronúncia</div>
+              <div class="word-bank" id="wordBank"></div>
+
+              <div class="mini-title" style="margin-top:22px">Comandos de voz aceitos</div>
+              <div class="commands" id="commandList"></div>
+            </div>
+
+            <div>
+              <div class="mini-title">Correções automáticas ativas</div>
+              <div class="corr-table" id="corrTable"></div>
+
+              <div class="mini-title" style="margin-top:22px">Suas substituições</div>
+              <p class="empty-note">Ensine o protótipo: quando ouvir uma forma, escrever outra. Vale só nesta sessão.</p>
+              <form class="custom-form" id="customForm">
+                <input type="text" id="customFrom" placeholder="Quando ouvir…" aria-label="Quando ouvir" autocomplete="off" />
+                <input type="text" id="customTo" placeholder="Escrever…" aria-label="Escrever" autocomplete="off" />
+                <button class="btn primary" type="submit">Adicionar</button>
+              </form>
+              <div class="custom-list" id="customList"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ EXTRAS ============ -->
+        <section class="card" id="extrasCard" aria-label="Voz de leitura e registro técnico">
+          <div class="extras-grid">
+            <div>
+              <h2>Voz de leitura</h2>
+              <p class="sub">A outra metade da Web Speech API: <code>speechSynthesis</code> lê a transcrição e as palavras do banco em português.</p>
+              <div class="field">
+                <label for="voiceSelect">Voz</label>
+                <select id="voiceSelect" style="flex:1; margin-left:12px"></select>
+              </div>
+              <div class="field">
+                <label for="rateRange">Velocidade <span id="rateLabel" style="color:var(--muted); font-weight:500">1,0×</span></label>
+                <input type="range" id="rateRange" min="0.7" max="1.4" step="0.1" value="1" />
+              </div>
+              <div class="stage-actions" style="margin-top:6px">
+                <button class="btn" id="stopSpeakBtn" type="button">Parar leitura</button>
+              </div>
+              <div class="privacy">
+                <strong>Atenção para uso médico:</strong> no Chrome, o reconhecimento de voz pode enviar o áudio
+                para o serviço do navegador processar — não é garantido que tudo fique no aparelho.
+                Para consulta real com dado sensível, isso precisa entrar na conta de LGPD, consentimento e retenção.
+              </div>
+            </div>
+
+            <div>
+              <h2>Registro técnico</h2>
+              <p class="sub">Eventos da API em tempo real, para depurar o comportamento de cada navegador.</p>
+              <div class="log" id="eventLog" aria-live="off"></div>
+              <details>
+                <summary>Como o reconhecimento é configurado</summary>
+                <p class="empty-note" style="margin-top:6px">
+                  <code>lang = "pt-BR"</code>, <code>continuous = true</code>, <code>interimResults</code> conforme o ajuste
+                  e <code>maxAlternatives = 3</code>. Como o Chrome encerra sessões longas sozinho, o protótipo
+                  reinicia a escuta automaticamente enquanto você não tocar em parar — o contador de reinícios
+                  na transcrição mostra quantas vezes isso aconteceu. Funciona melhor no Chrome e no Edge;
+                  o Firefox não implementa <code>SpeechRecognition</code>.
+                </p>
+              </details>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ================= dados ================= */
+        var TEST_PHRASES = [
+          { tag: "Queixa principal", text: "O paciente relata dor no peito há três dias, sem febre e sem falta de ar." },
+          { tag: "Sinais vitais", text: "Pressão arterial de 120 por 80, frequência cardíaca de 72 batimentos por minuto." },
+          { tag: "Prescrição", text: "Prescrevo dipirona de 500 miligramas, um comprimido a cada oito horas, por cinco dias." },
+          { tag: "Conduta", text: "Retorno em trinta dias com exames de sangue, glicemia de jejum e colesterol total." }
+        ];
+
+        var WORD_BANK = [
+          "anamnese", "dispneia", "taquicardia", "bradicardia", "hipertensão", "ausculta",
+          "palpação", "edema", "icterícia", "glicemia", "creatinina", "hemograma",
+          "eletrocardiograma", "otorrinolaringologista", "paracetamol", "amoxicilina"
+        ];
+
+        var MED_TERMS = [
+          "pressão arterial", "frequência cardíaca", "hipertensão", "diabetes", "anamnese",
+          "dispneia", "taquicardia", "bradicardia", "ausculta", "palpação", "edema", "icterícia",
+          "glicemia", "creatinina", "hemograma", "eletrocardiograma", "dipirona", "paracetamol",
+          "amoxicilina", "colesterol", "febre", "dor", "exame", "prescrevo", "paciente", "retorno"
+        ];
+
+        /* Correções pós-reconhecimento: [ouviu, escreve] */
+        var CORRECTIONS = [
+          ["miligramas", "mg"],
+          ["mililitros", "ml"],
+          ["batimentos por minuto", "bpm"],
+          ["quilogramas", "kg"],
+          ["centímetros", "cm"],
+          ["pressão 120 por 80", "pressão 120/80 mmHg"],
+          ["a nam nese", "anamnese"],
+          ["dispenéia", "dispneia"],
+          ["taqui cardia", "taquicardia"],
+          ["eletro cardiograma", "eletrocardiograma"],
+          ["glicemia de jejum", "glicemia de jejum"],
+          ["hipertensão arterial sistêmica", "hipertensão arterial sistêmica (HAS)"]
+        ];
+
+        var VOICE_COMMANDS = [
+          ["ponto final", "."], ["vírgula", ","], ["ponto de interrogação", "?"],
+          ["ponto de exclamação", "!"], ["dois pontos", ":"], ["ponto e vírgula", ";"],
+          ["nova linha", "\n"], ["novo parágrafo", "\n\n"],
+          ["abre parênteses", "("], ["fecha parênteses", ")"]
+        ];
+        var COMMAND_LABELS = VOICE_COMMANDS.map(function (c) { return "“" + c[0] + "”"; })
+          .concat(["“apagar última frase”", "“parar gravação”"]);
+
+        var NUMBER_WORDS = {
+          zero: "0", um: "1", uma: "1", dois: "2", duas: "2", "três": "3", tres: "3",
+          quatro: "4", cinco: "5", seis: "6", sete: "7", oito: "8", nove: "9", dez: "10",
+          vinte: "20", trinta: "30", quarenta: "40", cinquenta: "50", sessenta: "60",
+          setenta: "70", oitenta: "80", noventa: "90", cem: "100", cento: "100",
+          duzentos: "200", quinhentos: "500", mil: "1000"
+        };
+
+        /* ================= elementos ================= */
+        function $(id) { return document.getElementById(id); }
+        var micBtn = $("micBtn"), micLabel = $("micLabel"), statusPill = $("statusPill"),
+            statusText = $("statusText"), timerEl = $("timer"), interimText = $("interimText"),
+            alertBox = $("alertBox"), transcript = $("transcript"), altRow = $("altRow"),
+            termsRow = $("termsRow"), eventLog = $("eventLog"), langSelect = $("langSelect");
+
+        /* ================= estado ================= */
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+        var settings = { interim: true, autoRestart: true, voiceCommands: true, medicalFixes: true };
+        var recognition = null;
+        var wantListening = false;     /* intenção do usuário */
+        var isListening = false;       /* sessão ativa no navegador */
+        var restartTimer = null;
+        var elapsedBase = 0, startedAt = null, timerInt = null;
+        var phraseCount = 0, confSum = 0, confCount = 0, restartCount = 0;
+        var insertStack = [];          /* {start, end, text} para desfazer/trocar */
+        var customSubs = [];
+        var activePhrase = -1, spokenForPhrase = "";
+        var clearArmTimer = null;
+
+        /* ================= utilidades ================= */
+        function log(msg) {
+          var now = new Date();
+          var t = now.toTimeString().slice(0, 8);
+          var line = document.createElement("div");
+          var ts = document.createElement("span");
+          ts.className = "t"; ts.textContent = t + "  ";
+          line.appendChild(ts);
+          line.appendChild(document.createTextNode(msg));
+          eventLog.insertBefore(line, eventLog.firstChild);
+          while (eventLog.children.length > 40) eventLog.removeChild(eventLog.lastChild);
+        }
+
+        function showAlert(title, body) {
+          alertBox.innerHTML = "";
+          var s = document.createElement("strong"); s.textContent = title;
+          alertBox.appendChild(s);
+          alertBox.appendChild(document.createTextNode(body));
+          alertBox.classList.add("show");
+        }
+        function hideAlert() { alertBox.classList.remove("show"); }
+
+        function escapeRegExp(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+        function stripAccents(s) {
+          return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        }
+        function fmtTime(ms) {
+          var total = Math.floor(ms / 1000);
+          var m = Math.floor(total / 60), s = total % 60;
+          return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+        }
+        function elapsedMs() {
+          return elapsedBase + (startedAt ? Date.now() - startedAt : 0);
+        }
+
+        /* ================= suporte ================= */
+        (function supportPills() {
+          var row = $("supportRow");
+          function pill(ok, label) {
+            var p = document.createElement("span");
+            p.className = "pill " + (ok === true ? "ok" : ok === false ? "bad" : "");
+            var d = document.createElement("span"); d.className = "dot";
+            p.appendChild(d);
+            p.appendChild(document.createTextNode(label));
+            row.appendChild(p);
+          }
+          pill(!!SR, SR ? "SpeechRecognition disponível neste navegador" : "SpeechRecognition indisponível — use Chrome ou Edge");
+          pill("speechSynthesis" in window, "speechSynthesis" in window ? "Leitura em voz alta disponível" : "Sem leitura em voz alta");
+          pill(window.isSecureContext, window.isSecureContext ? "Contexto seguro (HTTPS)" : "Sem HTTPS: o microfone pode ser bloqueado");
+        })();
+
+        /* ================= processamento do texto ================= */
+        function applyCorrections(text) {
+          CORRECTIONS.forEach(function (pair) {
+            if (pair[0] === pair[1]) return;
+            var re = new RegExp("\\b" + escapeRegExp(pair[0]) + "\\b", "gi");
+            text = text.replace(re, pair[1]);
+          });
+          /* pressão genérica: "pressão arterial de 130 por 90" -> "... 130/90 mmHg" */
+          text = text.replace(/(pressão(?: arterial)?(?: de)? )(\d{2,3}) por (\d{2,3})(\s*mmHg)?/gi,
+            function (m, pre, a, b) { return pre + a + "/" + b + " mmHg"; });
+          return text;
+        }
+
+        function applyCustomSubs(text) {
+          customSubs.forEach(function (sub) {
+            var re = new RegExp("\\b" + escapeRegExp(sub.from) + "\\b", "gi");
+            text = text.replace(re, sub.to);
+          });
+          return text;
+        }
+
+        function applyVoiceCommands(text) {
+          var out = " " + text + " ";
+          VOICE_COMMANDS.forEach(function (cmd) {
+            var re = new RegExp("\\s*\\b" + escapeRegExp(cmd[0]) + "\\b\\s*", "gi");
+            out = out.replace(re, cmd[1] === "\n" || cmd[1] === "\n\n" ? cmd[1] : cmd[1] + " ");
+          });
+          return out;
+        }
+
+        function tidy(text) {
+          return text
+            .replace(/[ \t]+/g, " ")
+            .replace(/ +([.,!?;:%)])/g, "$1")
+            .replace(/([(]) +/g, "$1")
+            .replace(/ *\n */g, "\n")
+            .replace(/\n{3,}/g, "\n\n")
+            .trim();
+        }
+
+        function capitalizeSentences(text) {
+          return text.replace(/(^|[.!?]\s+|\n\s*)([a-zà-öø-ÿ])/g, function (m, pre, ch) {
+            return pre + ch.toUpperCase();
+          });
+        }
+
+        /* Processa uma frase final e devolve o trecho a inserir (ou "" se foi comando). */
+        function processFinal(raw) {
+          var text = raw.trim();
+          if (!text) return "";
+          var lower = stripAccents(text.toLowerCase()).replace(/[.!?]+$/, "").trim();
+
+          if (settings.voiceCommands) {
+            if (lower === "apagar ultima frase" || lower === "apaga a ultima frase") {
+              undoLastInsert();
+              log("comando de voz: apagar última frase");
+              return "";
+            }
+            if (lower === "parar gravacao" || lower === "parar de gravar" || lower === "para a gravacao") {
+              log("comando de voz: parar gravação");
+              stopListening();
+              return "";
+            }
+            text = applyVoiceCommands(text);
+          }
+          if (settings.medicalFixes) text = applyCorrections(text);
+          text = applyCustomSubs(text);
+          text = tidy(text);
+          if (!text) return "";
+          text = capitalizeSentences(text);
+          return text;
+        }
+
+        function insertIntoTranscript(processed) {
+          if (!processed) return null;
+          var value = transcript.value;
+          var needsSpace = value.length > 0 &&
+            !/[\s(\n]$/.test(value) &&
+            !/^[.,!?;:%)\n]/.test(processed);
+          var prefix = needsSpace ? " " : "";
+          /* Se o texto anterior terminou frase e o novo começa minúscula, capitaliza. */
+          if (value === "" || /[.!?]\s*$/.test(value) || /\n\s*$/.test(value)) {
+            processed = processed.replace(/^([a-zà-öø-ÿ])/, function (m, ch) { return ch.toUpperCase(); });
+          }
+          var start = value.length;
+          var inserted = prefix + processed;
+          transcript.value = value + inserted;
+          var rec = { start: start, end: start + inserted.length, text: inserted, processed: processed };
+          insertStack.push(rec);
+          transcript.scrollTop = transcript.scrollHeight;
+          refreshStats();
+          return rec;
+        }
+
+        function undoLastInsert() {
+          var rec = insertStack.pop();
+          if (rec && transcript.value.slice(rec.start, rec.end) === rec.text) {
+            transcript.value = transcript.value.slice(0, rec.start) + transcript.value.slice(rec.end);
+          } else {
+            /* edição manual invalidou o registro: remove a última frase por regex */
+            transcript.value = transcript.value.replace(/\s*[^.!?\n]+[.!?]?\s*$/, "");
+            insertStack = [];
+          }
+          refreshStats();
+        }
+
+        /* ================= estatísticas e termos ================= */
+        function refreshStats() {
+          var text = transcript.value.trim();
+          var words = text ? text.split(/\s+/).length : 0;
+          $("statWords").textContent = words;
+          $("statPhrases").textContent = phraseCount;
+          $("statRestarts").textContent = restartCount;
+          $("statConf").textContent = confCount ? Math.round((confSum / confCount) * 100) + "%" : "—";
+          var minutes = elapsedMs() / 60000;
+          $("statWpm").textContent = minutes > 0.08 && words > 0 ? Math.round(words / minutes) : "—";
+
+          var lower = text.toLowerCase();
+          var found = [];
+          MED_TERMS.forEach(function (term) {
+            var matches = lower.split(term).length - 1;
+            if (matches > 0) found.push({ term: term, n: matches });
+          });
+          termsRow.innerHTML = "";
+          if (!found.length) {
+            termsRow.innerHTML = '<p class="empty-note">Nenhum termo clínico no texto ainda.</p>';
+          } else {
+            found.forEach(function (f) {
+              var chip = document.createElement("span");
+              chip.className = "chip term";
+              chip.appendChild(document.createTextNode(f.term));
+              if (f.n > 1) {
+                var c = document.createElement("span");
+                c.className = "count"; c.textContent = "×" + f.n;
+                chip.appendChild(c);
+              }
+              termsRow.appendChild(chip);
+            });
+          }
+        }
+        transcript.addEventListener("input", refreshStats);
+
+        /* ================= alternativas ================= */
+        function showAlternatives(alternatives, rec) {
+          altRow.innerHTML = "";
+          if (!alternatives.length) {
+            altRow.innerHTML = '<p class="empty-note">Sem alternativas para a última frase.</p>';
+            return;
+          }
+          alternatives.forEach(function (alt, i) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "chip";
+            btn.appendChild(document.createTextNode(alt.transcript.trim()));
+            if (alt.confidence) {
+              var c = document.createElement("span");
+              c.className = "conf";
+              c.textContent = Math.round(alt.confidence * 100) + "%";
+              btn.appendChild(c);
+            }
+            btn.title = i === 0 ? "Leitura escolhida pelo navegador" : "Trocar o trecho por esta leitura";
+            btn.addEventListener("click", function () {
+              if (!rec || transcript.value.slice(rec.start, rec.end) !== rec.text) {
+                showAlert("Trecho já editado", "O texto mudou desde que a frase entrou, então não dá para trocar com segurança. Edite direto na transcrição.");
+                return;
+              }
+              var processed = processFinal(alt.transcript);
+              if (!processed) return;
+              var prefix = rec.text.charAt(0) === " " && processed.charAt(0) !== " " ? " " : "";
+              var replacement = prefix + processed;
+              transcript.value = transcript.value.slice(0, rec.start) + replacement + transcript.value.slice(rec.end);
+              rec.end = rec.start + replacement.length;
+              rec.text = replacement;
+              rec.processed = processed;
+              refreshStats();
+              log("alternativa aplicada: “" + alt.transcript.trim() + "”");
+            });
+            altRow.appendChild(btn);
+          });
+        }
+
+        /* ================= frases de teste ================= */
+        function normalizeWords(s) {
+          return stripAccents(s.toLowerCase())
+            .replace(/[^a-z0-9\s]/g, " ")
+            .split(/\s+/)
+            .filter(Boolean)
+            .map(function (w) { return NUMBER_WORDS[w] || w; });
+        }
+
+        function scorePhrase() {
+          if (activePhrase < 0) return;
+          var targetRaw = TEST_PHRASES[activePhrase].text;
+          var target = normalizeWords(targetRaw);
+          var heard = normalizeWords(spokenForPhrase);
+          if (!heard.length) return;
+
+          /* LCS para marcar quais palavras da frase foram reconhecidas, na ordem */
+          var dp = [];
+          for (var i = 0; i <= target.length; i++) dp.push(new Array(heard.length + 1).fill(0));
+          for (i = target.length - 1; i >= 0; i--) {
+            for (var j = heard.length - 1; j >= 0; j--) {
+              dp[i][j] = target[i] === heard[j]
+                ? dp[i + 1][j + 1] + 1
+                : Math.max(dp[i + 1][j], dp[i][j + 1]);
+            }
+          }
+          var hit = new Array(target.length).fill(false);
+          i = 0; j = 0;
+          while (i < target.length && j < heard.length) {
+            if (target[i] === heard[j]) { hit[i] = true; i++; j++; }
+            else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+            else j++;
+          }
+          var hits = hit.filter(Boolean).length;
+          var pct = Math.round((hits / target.length) * 100);
+
+          $("scoreBox").classList.add("show");
+          $("scoreNum").textContent = pct + "%";
+          $("scoreLabel").textContent = "de acerto — " + hits + " de " + target.length + " palavras reconhecidas";
+          var diff = $("diffRow");
+          diff.innerHTML = "";
+          targetRaw.replace(/[.,!?;:]/g, "").split(/\s+/).forEach(function (word, idx) {
+            var s = document.createElement("span");
+            s.className = hit[idx] ? "hit" : "miss";
+            s.textContent = word;
+            diff.appendChild(s);
+          });
+          $("heardText").innerHTML = "";
+          var b = document.createElement("b"); b.textContent = "O navegador ouviu: ";
+          $("heardText").appendChild(b);
+          $("heardText").appendChild(document.createTextNode("“" + spokenForPhrase.trim() + "”"));
+        }
+
+        (function buildPhrases() {
+          var list = $("phraseList");
+          TEST_PHRASES.forEach(function (phrase, idx) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "phrase";
+            var tag = document.createElement("span");
+            tag.className = "p-tag";
+            tag.textContent = phrase.tag + " — toque para selecionar";
+            btn.appendChild(tag);
+            btn.appendChild(document.createTextNode(phrase.text));
+            btn.addEventListener("click", function () {
+              activePhrase = idx;
+              spokenForPhrase = "";
+              Array.prototype.forEach.call(list.children, function (el, i) {
+                el.classList.toggle("active", i === idx);
+              });
+              $("scoreBox").classList.remove("show");
+              log("frase de teste selecionada: " + phrase.tag);
+              micLabel.textContent = "Agora toque no microfone e leia a frase";
+            });
+            list.appendChild(btn);
+          });
+        })();
+
+        /* ================= vocabulário ================= */
+        (function buildVocab() {
+          var bank = $("wordBank");
+          WORD_BANK.forEach(function (word) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "chip";
+            btn.textContent = word;
+            btn.title = "Ouvir a pronúncia de " + word;
+            btn.addEventListener("click", function () { speak(word); });
+            bank.appendChild(btn);
+          });
+
+          var cmds = $("commandList");
+          COMMAND_LABELS.forEach(function (label) {
+            var chip = document.createElement("span");
+            chip.className = "chip";
+            chip.textContent = label;
+            cmds.appendChild(chip);
+          });
+
+          var table = $("corrTable");
+          CORRECTIONS.filter(function (p) { return p[0] !== p[1]; }).slice(0, 9).forEach(function (pair) {
+            var row = document.createElement("div");
+            row.className = "corr-row";
+            var from = document.createElement("span"); from.className = "from"; from.textContent = "“" + pair[0] + "”";
+            var to = document.createElement("span"); to.className = "to"; to.textContent = pair[1];
+            row.appendChild(from); row.appendChild(to);
+            table.appendChild(row);
+          });
+        })();
+
+        $("customForm").addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          var from = $("customFrom").value.trim();
+          var to = $("customTo").value.trim();
+          if (!from || !to) return;
+          customSubs.push({ from: from, to: to });
+          $("customFrom").value = ""; $("customTo").value = "";
+          renderCustomSubs();
+          log("substituição adicionada: “" + from + "” → “" + to + "”");
+        });
+
+        function renderCustomSubs() {
+          var list = $("customList");
+          list.innerHTML = "";
+          customSubs.forEach(function (sub, idx) {
+            var item = document.createElement("div");
+            item.className = "custom-item";
+            var label = document.createElement("span");
+            label.textContent = "“" + sub.from + "” → “" + sub.to + "”";
+            var rm = document.createElement("button");
+            rm.type = "button"; rm.textContent = "Remover";
+            rm.addEventListener("click", function () {
+              customSubs.splice(idx, 1);
+              renderCustomSubs();
+            });
+            item.appendChild(label); item.appendChild(rm);
+            list.appendChild(item);
+          });
+        }
+
+        /* ================= ajustes ================= */
+        Array.prototype.forEach.call(document.querySelectorAll(".toggle"), function (btn) {
+          btn.addEventListener("click", function () {
+            var key = btn.getAttribute("data-setting");
+            settings[key] = !settings[key];
+            btn.setAttribute("aria-pressed", String(settings[key]));
+            log("ajuste " + key + ": " + (settings[key] ? "ligado" : "desligado"));
+            if (key === "interim" && recognition) recognition.interimResults = settings.interim;
+          });
+        });
+        langSelect.addEventListener("change", function () {
+          log("idioma: " + langSelect.value);
+          if (wantListening) { restartRecognitionNow(); }
+        });
+
+        /* ================= medidor de nível (waveform) ================= */
+        var waveCanvas = $("wave"), waveCtx = waveCanvas.getContext("2d");
+        var audioCtx = null, analyser = null, micStream = null, waveRaf = null;
+
+        function drawWave(levels) {
+          var w = waveCanvas.width, h = waveCanvas.height;
+          waveCtx.clearRect(0, 0, w, h);
+          var bars = 36, gap = 6;
+          var barW = (w - gap * (bars - 1)) / bars;
+          var color = getComputedStyle(document.documentElement).getPropertyValue("--teal").trim() || "#0e7c6b";
+          waveCtx.fillStyle = color;
+          for (var i = 0; i < bars; i++) {
+            var level = levels ? levels[i] : 0.06;
+            var barH = Math.max(6, level * (h - 14));
+            var x = i * (barW + gap), y = (h - barH) / 2;
+            waveCtx.beginPath();
+            if (waveCtx.roundRect) waveCtx.roundRect(x, y, barW, barH, barW / 2);
+            else waveCtx.rect(x, y, barW, barH);
+            waveCtx.fill();
+          }
+        }
+        drawWave(null);
+
+        function startMeter() {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+          navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+            if (!wantListening) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+            micStream = stream;
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+            var source = audioCtx.createMediaStreamSource(stream);
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 256;
+            source.connect(analyser);
+            var data = new Uint8Array(analyser.frequencyBinCount);
+            (function loop() {
+              if (!analyser) return;
+              analyser.getByteFrequencyData(data);
+              var levels = [];
+              for (var i = 0; i < 36; i++) {
+                var idx = Math.floor(Math.pow(i / 36, 1.6) * data.length * 0.72);
+                levels.push(Math.min(1, (data[idx] / 255) * 1.5));
+              }
+              drawWave(levels);
+              waveRaf = requestAnimationFrame(loop);
+            })();
+          }).catch(function (err) {
+            log("medidor de nível indisponível (" + err.name + ") — reconhecimento segue sem ele");
+          });
+        }
+
+        function stopMeter() {
+          if (waveRaf) cancelAnimationFrame(waveRaf);
+          waveRaf = null; analyser = null;
+          if (micStream) micStream.getTracks().forEach(function (t) { t.stop(); });
+          micStream = null;
+          if (audioCtx) { audioCtx.close().catch(function () {}); audioCtx = null; }
+          drawWave(null);
+        }
+
+        /* ================= reconhecimento ================= */
+        function setListeningUI(on) {
+          micBtn.classList.toggle("listening", on);
+          micBtn.setAttribute("aria-pressed", String(on));
+          micBtn.setAttribute("aria-label", on ? "Parar de ouvir" : "Começar a ouvir");
+          statusPill.classList.toggle("listening", on);
+          statusText.textContent = on ? "Ouvindo em " + langSelect.value : "Parado";
+          micLabel.textContent = on ? "Ouvindo… toque para parar" : "Toque para começar a ditar";
+        }
+
+        function startTimer() {
+          if (startedAt) return;
+          startedAt = Date.now();
+          timerInt = setInterval(function () {
+            timerEl.textContent = fmtTime(elapsedMs());
+            refreshStats();
+          }, 500);
+        }
+        function stopTimer() {
+          if (startedAt) elapsedBase = elapsedMs();
+          startedAt = null;
+          if (timerInt) clearInterval(timerInt);
+          timerInt = null;
+          timerEl.textContent = fmtTime(elapsedMs());
+        }
+
+        function createRecognition() {
+          var rec = new SR();
+          rec.lang = langSelect.value;
+          rec.continuous = true;
+          rec.interimResults = settings.interim;
+          rec.maxAlternatives = 3;
+
+          rec.onstart = function () {
+            isListening = true;
+            setListeningUI(true);
+            log("onstart — sessão de escuta aberta (" + rec.lang + ")");
+          };
+
+          rec.onresult = function (event) {
+            var interim = "";
+            for (var i = event.resultIndex; i < event.results.length; i++) {
+              var result = event.results[i];
+              if (result.isFinal) {
+                var best = result[0];
+                var raw = best.transcript;
+                phraseCount++;
+                if (best.confidence) { confSum += best.confidence; confCount++; }
+                log("final: “" + raw.trim() + "”" +
+                    (best.confidence ? " (confiança " + Math.round(best.confidence * 100) + "%)" : ""));
+                if (activePhrase >= 0) {
+                  spokenForPhrase += " " + raw;
+                  scorePhrase();
+                }
+                var processed = processFinal(raw);
+                var inserted = insertIntoTranscript(processed);
+                var alts = [];
+                for (var a = 0; a < result.length; a++) alts.push(result[a]);
+                if (inserted) showAlternatives(alts, inserted);
+              } else {
+                interim += result[0].transcript;
+              }
+            }
+            if (interim) {
+              interimText.textContent = interim;
+              interimText.classList.remove("empty");
+            } else {
+              interimText.textContent = wantListening
+                ? "Ouvindo… fale a próxima frase."
+                : "Nada por enquanto — o texto provisório aparece aqui enquanto você fala.";
+              interimText.classList.add("empty");
+            }
+            refreshStats();
+          };
+
+          rec.onerror = function (event) {
+            log("onerror: " + event.error);
+            if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+              wantListening = false;
+              showAlert("Microfone bloqueado",
+                "O navegador negou o acesso ao microfone. Libere a permissão para este site nas configurações do navegador e tente de novo.");
+            } else if (event.error === "audio-capture") {
+              wantListening = false;
+              showAlert("Nenhum microfone encontrado",
+                "O navegador não achou um microfone disponível neste aparelho.");
+            } else if (event.error === "network") {
+              showAlert("Falha de rede no reconhecimento",
+                "O serviço de reconhecimento do navegador não respondeu. Confira a conexão e toque no microfone de novo.");
+            }
+            /* "no-speech" e "aborted" são rotineiros: o onend decide se reinicia */
+          };
+
+          rec.onend = function () {
+            isListening = false;
+            log("onend — sessão encerrada pelo navegador");
+            if (wantListening && settings.autoRestart) {
+              restartCount++;
+              refreshStats();
+              restartTimer = setTimeout(function () {
+                if (!wantListening) return;
+                try {
+                  recognition = createRecognition();
+                  recognition.start();
+                  log("reiniciando a escuta (nº " + restartCount + ")");
+                } catch (e) {
+                  log("falha ao reiniciar: " + e.message);
+                }
+              }, 300);
+            } else if (wantListening && !settings.autoRestart) {
+              wantListening = false;
+              setListeningUI(false);
+              stopTimer();
+              stopMeter();
+              micLabel.textContent = "O navegador encerrou a sessão. Toque para ouvir de novo.";
+            }
+          };
+
+          return rec;
+        }
+
+        function restartRecognitionNow() {
+          if (recognition && isListening) {
+            try { recognition.stop(); } catch (e) { /* onend reinicia */ }
+          }
+        }
+
+        function startListening() {
+          if (!SR) {
+            showAlert("Reconhecimento indisponível neste navegador",
+              "A Web Speech API de reconhecimento funciona no Chrome e no Edge (e parcialmente no Safari). Abra esta página em um deles para ditar — ou use “Testar sem microfone” para ver o processamento de texto.");
+            log("start bloqueado: SpeechRecognition ausente");
+            return;
+          }
+          hideAlert();
+          wantListening = true;
+          setListeningUI(true);
+          startTimer();
+          try {
+            recognition = createRecognition();
+            recognition.start();
+          } catch (e) {
+            log("erro ao iniciar: " + e.message);
+            wantListening = false;
+            setListeningUI(false);
+            stopTimer();
+            return;
+          }
+          startMeter();
+        }
+
+        function stopListening() {
+          wantListening = false;
+          if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+          if (recognition) {
+            try { recognition.stop(); } catch (e) { /* já parado */ }
+          }
+          setListeningUI(false);
+          stopTimer();
+          stopMeter();
+          interimText.textContent = "Nada por enquanto — o texto provisório aparece aqui enquanto você fala.";
+          interimText.classList.add("empty");
+          log("escuta parada pelo usuário");
+        }
+
+        micBtn.addEventListener("click", function () {
+          if (wantListening) stopListening();
+          else startListening();
+        });
+
+        /* ================= ações da transcrição ================= */
+        $("undoBtn").addEventListener("click", function () {
+          undoLastInsert();
+          log("última frase apagada pelo botão");
+        });
+
+        $("copyBtn").addEventListener("click", function () {
+          var btn = this;
+          var text = transcript.value;
+          if (!text.trim()) { showAlert("Nada para copiar", "Dite ou escreva algo na transcrição primeiro."); return; }
+          function done() {
+            btn.textContent = "Copiado!";
+            setTimeout(function () { btn.textContent = "Copiar texto"; }, 1800);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(function () {
+              transcript.select();
+              document.execCommand("copy");
+              done();
+            });
+          } else {
+            transcript.select();
+            document.execCommand("copy");
+            done();
+          }
+        });
+
+        $("downloadBtn").addEventListener("click", function () {
+          var text = transcript.value;
+          if (!text.trim()) { showAlert("Nada para baixar", "Dite ou escreva algo na transcrição primeiro."); return; }
+          var now = new Date();
+          var stamp = now.getFullYear() + "-" +
+            String(now.getMonth() + 1).padStart(2, "0") + "-" +
+            String(now.getDate()).padStart(2, "0") + "-" +
+            String(now.getHours()).padStart(2, "0") + String(now.getMinutes()).padStart(2, "0");
+          var blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = "transcricao-" + stamp + ".txt";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+          log("transcrição baixada como .txt");
+        });
+
+        $("clearBtn").addEventListener("click", function () {
+          var btn = this;
+          if (!transcript.value.trim()) return;
+          if (btn.classList.contains("danger-confirm")) {
+            transcript.value = "";
+            insertStack = [];
+            phraseCount = 0; confSum = 0; confCount = 0;
+            elapsedBase = 0; startedAt = wantListening ? Date.now() : null;
+            timerEl.textContent = "00:00";
+            btn.classList.remove("danger-confirm");
+            btn.textContent = "Limpar";
+            refreshStats();
+            log("transcrição limpa");
+          } else {
+            btn.classList.add("danger-confirm");
+            btn.textContent = "Confirmar limpeza?";
+            clearTimeout(clearArmTimer);
+            clearArmTimer = setTimeout(function () {
+              btn.classList.remove("danger-confirm");
+              btn.textContent = "Limpar";
+            }, 3000);
+          }
+        });
+
+        /* Simulação: passa frases pelo mesmo processamento, sem microfone */
+        var SIMULATED = [
+          "paciente relata dor abdominal há dois dias vírgula sem febre e sem vômito ponto final",
+          "pressão arterial de 130 por 90 vírgula frequência cardíaca de 88 batimentos por minuto ponto final",
+          "nova linha prescrevo dipirona de 500 miligramas vírgula um comprimido a cada oito horas ponto final",
+          "retorno em trinta dias com hemograma e glicemia de jejum ponto final"
+        ];
+        var simIndex = 0;
+        $("simulateBtn").addEventListener("click", function () {
+          hideAlert();
+          var raw = SIMULATED[simIndex % SIMULATED.length];
+          simIndex++;
+          phraseCount++;
+          confSum += 0.93; confCount++;
+          interimText.textContent = raw;
+          interimText.classList.remove("empty");
+          log("simulação (sem microfone): “" + raw + "”");
+          setTimeout(function () {
+            var processed = processFinal(raw);
+            var inserted = insertIntoTranscript(processed);
+            if (inserted) {
+              showAlternatives([
+                { transcript: raw, confidence: 0.93 },
+                { transcript: raw.replace("dor abdominal", "dor abdominal leve"), confidence: 0.61 }
+              ], inserted);
+            }
+            interimText.textContent = "Simulação inserida. Toque de novo para a próxima frase de exemplo.";
+            interimText.classList.add("empty");
+            refreshStats();
+          }, 450);
+        });
+
+        /* ================= leitura em voz alta ================= */
+        var voiceSelect = $("voiceSelect"), rateRange = $("rateRange");
+
+        function loadVoices() {
+          if (!("speechSynthesis" in window)) {
+            voiceSelect.innerHTML = "<option>Leitura indisponível neste navegador</option>";
+            return;
+          }
+          var voices = window.speechSynthesis.getVoices();
+          if (!voices.length) return;
+          var pt = voices.filter(function (v) { return v.lang && v.lang.toLowerCase().indexOf("pt") === 0; });
+          var others = voices.filter(function (v) { return pt.indexOf(v) === -1; });
+          var ordered = pt.concat(others);
+          voiceSelect.innerHTML = "";
+          ordered.forEach(function (voice) {
+            var opt = document.createElement("option");
+            opt.value = voice.name;
+            opt.textContent = voice.name + " (" + voice.lang + ")" + (voice.lang === "pt-BR" ? " — recomendada" : "");
+            voiceSelect.appendChild(opt);
+          });
+          var br = pt.filter(function (v) { return v.lang === "pt-BR"; })[0] || pt[0];
+          if (br) voiceSelect.value = br.name;
+          log("vozes de leitura: " + voices.length + " no total, " + pt.length + " em português");
+        }
+        if ("speechSynthesis" in window) {
+          loadVoices();
+          window.speechSynthesis.onvoiceschanged = loadVoices;
+        } else {
+          loadVoices();
+        }
+
+        rateRange.addEventListener("input", function () {
+          $("rateLabel").textContent = Number(rateRange.value).toFixed(1).replace(".", ",") + "×";
+        });
+
+        function speak(text) {
+          if (!("speechSynthesis" in window)) {
+            showAlert("Leitura indisponível", "Este navegador não implementa speechSynthesis.");
+            return;
+          }
+          if (!text || !text.trim()) {
+            showAlert("Nada para ler", "A transcrição está vazia.");
+            return;
+          }
+          window.speechSynthesis.cancel();
+          var utter = new SpeechSynthesisUtterance(text);
+          utter.lang = "pt-BR";
+          utter.rate = Number(rateRange.value);
+          var chosen = window.speechSynthesis.getVoices().filter(function (v) {
+            return v.name === voiceSelect.value;
+          })[0];
+          if (chosen) { utter.voice = chosen; utter.lang = chosen.lang; }
+          window.speechSynthesis.speak(utter);
+          log("lendo em voz alta (" + utter.lang + ", " + utter.rate + "×)");
+        }
+
+        $("speakBtn").addEventListener("click", function () { speak(transcript.value); });
+        $("stopSpeakBtn").addEventListener("click", function () {
+          if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        });
+
+        /* ================= início ================= */
+        refreshStats();
+        log(SR ? "SpeechRecognition detectado — pronto para ditar em pt-BR"
+               : "SpeechRecognition ausente neste navegador");
+        if (!window.isSecureContext) {
+          log("aviso: fora de contexto seguro, o microfone tende a ser bloqueado");
+        }
+      })();
+    </script>
+  </body>
+</html>
